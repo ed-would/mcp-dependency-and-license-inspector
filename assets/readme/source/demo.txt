@@ -1,0 +1,20 @@
+Create a single finished wide horizontal Russian infographic poster, aspect ratio 2.55:1, full bleed. It is plate two of a printed series about a software dependency and license inspector for a GitHub README. Use the supplied first poster strictly for style. Match its intensely detailed vintage engraved line work, crosshatched shadows, lithographic hand-printed paper grain, saturated warm ivory, vermilion, mint, glacier blue and dark Prussian navy palette exactly. Invent a fresh composition dedicated to comparing two sources of information. No magnifier, no graph, no people, no animal characters, no cats, no flat vector icons or floating UI cards. Rich dark inky navy background continuous to all edges.
+
+Design a beautifully balanced symmetrical double-page spread with typography at its heart. A fine vertical cream dotted ornamental rule separates the two halves at the center. The outer left and outer right are lavishly illustrated, the two inner text columns set on plain dark navy paper. Art at the outermost edges may bleed off the page for cinematic scale. Keep generous safe margins around all type.
+At the FAR LEFT edge, a vintage mint enamel mechanical printer with dark rollers is feeding a single long billowing ivory manifest scroll with dark code-like strokes, small red squares and a beautiful vermilion wax seal with two ribbons. The scroll curls upward into the corner, the machine is sculptural in three-quarter view, the same hatchwork as the reference. Occupies the outermost 21% of the width. To its RIGHT in the left half of the spread (x=21–49%) a MINT heading and three lines of warm ivory type.
+At the FAR RIGHT edge draw a dramatic fanned deck of oversized blue and cream punched sample cards held together on a brass binder ring. On the foremost card, a large, striking vermilion software bug pictogram printed in red ink. Show beautiful punched holes and blue and mint stripes on the other cards. Occupies the outermost 19% of the width. To its LEFT in the right half of the spread (x=52–81%) a SKY BLUE heading and two lines of warm ivory type.
+
+Use real Russian Cyrillic, very large, heavy, slightly condensed sans-serif letterpress type, straight and clean, no distortion, aligned at the left edge of each column. Both headings start on the same line. High contrast simple broad shapes that read well at phone size. Put this EXACT text on the poster, only these seven lines, each exactly once, no punctuation, no quotes.
+
+Left column:
+Из файлов
+Пакеты
+Лицензии
+Правила
+
+Right column:
+Из примеров
+Уязвимости
+Замены
+
+Proofread all Russian letters especially Уязвимости. No additional captions, numbers, watermarks, stray letters or titles on the machine or the cards. No border. Keep text and illustrations separate. Each column has one bold colored heading and clean ivory list underneath. Lettering occupies most of the height.

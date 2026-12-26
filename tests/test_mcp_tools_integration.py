@@ -70,6 +70,52 @@ def test_integration_exclude_dirs_limit(fixtures_dir: Path, monkeypatch: pytest.
         analyze_project_dependencies(str(fixtures_dir), exclude_dirs=[*exclude_dirs, "absent-three"])
 
 
+def test_integration_analyze_project_limit_keeps_aggregate_counts(tmp_path: Path) -> None:
+    """Limit only truncates returned records and marks the hidden count."""
+    (tmp_path / "package.json").write_text(
+        '{"dependencies":{"zeta":"1.0.0","alpha":"2.0.0","middle":"3.0.0"}}',
+        encoding="utf-8",
+    )
+    full = analyze_project_dependencies(str(tmp_path))
+    limited = analyze_project_dependencies(str(tmp_path), limit=1)
+    boundary = analyze_project_dependencies(str(tmp_path), limit=full["total_packages"])
+
+    assert full["total_packages"] == 3
+    assert len(limited["packages"]) == 1
+    assert limited["total_packages"] == full["total_packages"]
+    assert limited["direct_count"] == full["direct_count"]
+    assert limited["ecosystem_counts"] == full["ecosystem_counts"]
+    assert limited["truncated_count"] == 2
+    assert limited["packages"][0]["name"] == "alpha"
+    assert "**Displayed packages:** 1" in limited["summary"]
+    assert "2 hidden by limit" in limited["summary"]
+    assert "alpha" in limited["summary"]
+    assert "middle" not in limited["summary"]
+    assert "truncated_count" not in boundary
+    assert len(boundary["packages"]) == full["total_packages"]
+
+
+@pytest.mark.parametrize("invalid_limit", [0, -1, True, 1.0, "1"])
+def test_integration_analyze_project_limit_requires_positive_integer(
+    fixtures_dir: Path, invalid_limit: object
+) -> None:
+    with pytest.raises(ValueError, match="positive integer"):
+        analyze_project_dependencies(str(fixtures_dir), limit=invalid_limit)  # type: ignore[arg-type]
+
+
+def test_integration_analyze_project_limit_does_not_change_policy_or_sbom(
+    fixtures_dir: Path,
+) -> None:
+    limited = analyze_project_dependencies(str(fixtures_dir), limit=1)
+    assert limited["total_packages"] > 1
+    assert check_policy_compliance(str(fixtures_dir))["packages_checked"] == limited["total_packages"]
+    assert generate_sbom(str(fixtures_dir))["package_count"] == limited["total_packages"]
+
+
+def test_limit_empty_project(tmp_path: Path) -> None:
+    assert analyze_project_dependencies(str(tmp_path), limit=1) == analyze_project_dependencies(str(tmp_path))
+
+
 # ---------------------------------------------------------------------------
 # scan_vulnerabilities_tool
 # ---------------------------------------------------------------------------

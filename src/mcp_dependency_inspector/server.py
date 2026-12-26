@@ -16,6 +16,7 @@ from threading import BoundedSemaphore
 from typing import Annotated, Any, ParamSpec, TypeVar
 
 from fastmcp import FastMCP
+from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -134,20 +135,34 @@ def analyze_project_dependencies(
         list[str] | None,
         "Directory names to exclude from scanning (e.g. node_modules, .venv, __pycache__). Default from config.",
     ] = None,
+    limit: Annotated[
+        int | None,
+        Field(gt=0, strict=True, description="Maximum packages to display. Counts cover the entire scan."),
+    ] = None,
 ) -> dict[str, Any]:
     """Build aggregated dependency list for the project."""
+    if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0):
+        raise ValueError("limit must be a positive integer")
     _validate_exclude_dirs(exclude_dirs)
     path = _resolve_path(project_path)
     effective_exclude = exclude_dirs or settings.exclude_dirs
-    graph, license_meta = scan_project(str(path), effective_exclude)
-    return {
-        "summary": format_dependency_summary(graph),
+    graph, _ = scan_project(str(path), effective_exclude)
+    visible = graph.packages
+    if limit is not None and len(visible) > limit:
+        visible = sorted(
+            visible, key=lambda p: (p.ecosystem.value, p.name.lower(), p.name, p.version)
+        )[:limit]
+    result = {
+        "summary": format_dependency_summary(graph, visible_packages=visible),
         "total_packages": len(graph.packages),
         "direct_count": graph.direct_count,
         "transitive_count": graph.transitive_count,
         "ecosystem_counts": graph.ecosystem_counts,
-        "packages": [p.model_dump() for p in graph.packages],
+        "packages": [p.model_dump() for p in visible],
     }
+    if len(visible) < len(graph.packages):
+        result["truncated_count"] = len(graph.packages) - len(visible)
+    return result
 
 
 # ── Tool 2 ───────────────────────────────────────────────────────────────────

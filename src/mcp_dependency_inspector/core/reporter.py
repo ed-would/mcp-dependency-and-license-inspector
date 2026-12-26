@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 from ..models.license_model import LicenseCategory, PackageLicense
-from ..models.package import DependencyGraph
+from ..models.package import DependencyGraph, Package
 from ..models.policy import ComplianceReport
 from ..models.vulnerability import Severity, VulnerabilityReport
 
@@ -16,9 +16,14 @@ _SEVERITY_ORDER = [
 ]
 
 
-def format_dependency_summary(graph: DependencyGraph) -> str:
+def format_dependency_summary(
+    graph: DependencyGraph,
+    *,
+    visible_packages: list[Package] | None = None,
+) -> str:
     """Return a Markdown report of packages grouped by ecosystem."""
-    if not graph.packages:
+    displayed = graph.packages if visible_packages is None else visible_packages
+    if not displayed:
         return "## Dependency Summary\n\nNo packages found.\n"
 
     lines = ["## Dependency Summary", ""]
@@ -26,6 +31,11 @@ def format_dependency_summary(graph: DependencyGraph) -> str:
         f"**Total packages:** {len(graph.packages)} "
         f"({graph.direct_count} direct, {graph.transitive_count} transitive)"
     )
+    if len(displayed) < len(graph.packages):
+        lines.append(
+            f"**Displayed packages:** {len(displayed)} "
+            f"({len(graph.packages) - len(displayed)} hidden by limit)"
+        )
     lines.append("")
 
     # Ecosystem breakdown
@@ -40,7 +50,7 @@ def format_dependency_summary(graph: DependencyGraph) -> str:
 
     # Packages table grouped by ecosystem
     by_ecosystem: dict[str, list] = defaultdict(list)
-    for pkg in graph.packages:
+    for pkg in displayed:
         by_ecosystem[pkg.ecosystem.value].append(pkg)
 
     for ecosystem in sorted(by_ecosystem.keys()):

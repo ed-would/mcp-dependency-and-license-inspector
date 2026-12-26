@@ -77,6 +77,8 @@
 
 **Ожидаемый результат:** ответ 200, в теле JSON с полями `total_packages`, `packages`, `ecosystem_counts`; массив `packages` не пустой.
 
+Для короткого первичного просмотра добавьте `limit` с положительным целым числом, например `1`. Поля `total_packages` и `ecosystem_counts` по-прежнему описывают весь проект, а `truncated_count` показывает число скрытых записей.
+
 **Если не проходит — что проверить:**
 
 - Контейнер не запущен или завершился → перезапустите `docker run --rm -p 8000:8000 --memory=2048m --cpus=2 -e DEMO_MODE=true dependency-inspector-mcp serve`.

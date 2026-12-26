@@ -8,14 +8,15 @@ from ..models.package import DependencyGraph, Ecosystem, Package
 
 
 def _make_purl(pkg: Package) -> str:
-    """Generate a Package URL (purl) for npm/pypi packages."""
+    """Generate a Package URL (purl) for a scanned package."""
     if pkg.ecosystem == Ecosystem.NPM:
         encoded_name = pkg.name.replace("@", "%40").replace("/", "%2F")
         return f"pkg:npm/{encoded_name}@{pkg.version}"
     if pkg.ecosystem == Ecosystem.PYPI:
         return f"pkg:pypi/{pkg.name.lower()}@{pkg.version}"
     if pkg.ecosystem == Ecosystem.MAVEN:
-        return f"pkg:maven/{pkg.name}@{pkg.version}"
+        group, artifact = pkg.name.split(":", 1)
+        return f"pkg:maven/{group}/{artifact}@{pkg.version}"
     return f"pkg:generic/{pkg.name}@{pkg.version}"
 
 

@@ -123,8 +123,8 @@ def _with_timeout(function: Callable[_P, _R]) -> Callable[_P, _R]:
 
 @mcp.tool(
     description=(
-        "Scan a project directory and return the full dependency graph "
-        "(direct + transitive) for all detected ecosystems (npm, PyPI, Maven). "
+        "Scan declared dependencies in npm, Python and standalone Maven projects. "
+        "Maven covers direct JAR dependencies only. "
         "Returns a Markdown summary plus JSON data."
     )
 )

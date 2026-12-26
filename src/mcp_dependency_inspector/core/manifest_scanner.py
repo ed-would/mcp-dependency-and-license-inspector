@@ -11,19 +11,18 @@ from ruamel.yaml.error import YAMLError
 
 from ..config import settings
 from ..models.package import DependencyGraph, Ecosystem, Package
+from ..parsers.maven import UnsupportedPom, parse_pom_xml
 from ..parsers.npm import parse_package_json, parse_package_lock_json, parse_pnpm_lock
 from ..parsers.pip import parse_poetry_lock, parse_pyproject_toml, parse_requirements_txt
 
 logger = logging.getLogger(__name__)
 
-# Maps manifest filename → (parser_callable, ecosystem)
-# Parsers that return (list[Package], dict[str,str]) are "manifest" parsers;
-# parsers that return list[Package] only are "lock" parsers.
-# We tag them with a flag.
+# Manifest filename → parser, ecosystem, returns license metadata.
 _MANIFEST_PARSERS: dict[
     str,
     tuple[Callable[..., tuple[list[Package], dict[str, str]] | list[Package]], Ecosystem, bool],
 ] = {
+    "pom.xml": (parse_pom_xml, Ecosystem.MAVEN, False),
     "package.json": (parse_package_json, Ecosystem.NPM, True),
     "package-lock.json": (parse_package_lock_json, Ecosystem.NPM, False),
     "pnpm-lock.yaml": (parse_pnpm_lock, Ecosystem.NPM, False),
@@ -112,6 +111,8 @@ def scan_project(
                 else:
                     raw = parser(str(resolved_path))
                     pkgs = raw if isinstance(raw, list) else []
+            except UnsupportedPom as exc:
+                raise ValueError(f"Unsupported manifest {relative_path!r}: {exc}") from None
             except (OSError, ValueError, TypeError, YAMLError, RecursionError):
                 # Parser diagnostics can include file contents and resolved paths.
                 logger.warning("Failed to parse manifest %r", relative_path)

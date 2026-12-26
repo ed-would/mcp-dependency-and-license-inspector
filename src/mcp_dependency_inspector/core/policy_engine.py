@@ -69,6 +69,7 @@ def evaluate_compliance(
             violations.append(
                 PolicyViolation(
                     type="license",
+                    ecosystem=pkg.ecosystem.value,
                     package_name=pkg.name,
                     package_version=pkg.version,
                     details=f"License {lic.spdx_id!r} is explicitly denied by policy",
@@ -82,6 +83,7 @@ def evaluate_compliance(
             violations.append(
                 PolicyViolation(
                     type="license",
+                    ecosystem=pkg.ecosystem.value,
                     package_name=pkg.name,
                     package_version=pkg.version,
                     details=f"License {lic.name!r} is explicitly denied by policy",
@@ -95,6 +97,7 @@ def evaluate_compliance(
             violations.append(
                 PolicyViolation(
                     type="unknown_license",
+                    ecosystem=pkg.ecosystem.value,
                     package_name=pkg.name,
                     package_version=pkg.version,
                     details=f"License is unknown or could not be classified for {pkg.name}=={pkg.version}",
@@ -111,6 +114,7 @@ def evaluate_compliance(
                 violations.append(
                     PolicyViolation(
                         type="license",
+                        ecosystem=pkg.ecosystem.value,
                         package_name=pkg.name,
                         package_version=pkg.version,
                         details=(
@@ -127,6 +131,8 @@ def evaluate_compliance(
                 violations.append(
                     PolicyViolation(
                         type="cve",
+                        ecosystem=vuln.ecosystem,
+                        vulnerability_id=vuln.id,
                         package_name=vuln.package_name,
                         package_version=vuln.package_version,
                         details=f"Critical vulnerability {vuln.id}: {vuln.title or vuln.description}",
@@ -141,6 +147,8 @@ def evaluate_compliance(
                 violations.append(
                     PolicyViolation(
                         type="cve",
+                        ecosystem=vuln.ecosystem,
+                        vulnerability_id=vuln.id,
                         package_name=vuln.package_name,
                         package_version=vuln.package_version,
                         details=f"High severity vulnerability {vuln.id}: {vuln.title or vuln.description}",

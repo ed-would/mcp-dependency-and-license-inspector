@@ -515,3 +515,28 @@ def test_integration_generate_sbom_nonexistent_path() -> None:
     """generate_sbom with non-existent path raises ValueError."""
     with pytest.raises(ValueError, match="Path does not exist|not a directory"):
         generate_sbom("/nonexistent/path/xyz", format="spdx")
+
+
+def test_violation_identity_survives_same_name_and_version(tmp_path, monkeypatch):
+    (tmp_path / "package.json").write_text('{"dependencies":{"shared":"1.0"}}')
+    (tmp_path / "requirements.txt").write_text("shared==1.0\n")
+    monkeypatch.setattr(server.settings, "demo_mode", False)
+
+    def query(packages):
+        return [
+            {"vulns": [{"id": "OSV-1", "database_specific": {"severity": "HIGH"}}]}
+            if p.ecosystem.value == "npm" else {}
+            for p in packages
+        ]
+
+    monkeypatch.setattr(vulnerability_scanner, "_query_osv_batch", query)
+    report = check_policy_compliance(
+        str(tmp_path), policy={"deny_unknown_license": True, "block_high_cve": True}
+    )
+    assert len(report["violations"]) == 3
+    assert {(v["ecosystem"], v["type"], v.get("vulnerability_id")) for v in report["violations"]} == {
+        ("npm", "unknown_license", None),
+        ("pypi", "unknown_license", None),
+        ("npm", "cve", "OSV-1"),
+    }
+    assert json.loads(server.resource_report_latest())["violations"] == report["violations"]

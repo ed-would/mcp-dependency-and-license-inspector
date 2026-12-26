@@ -339,7 +339,7 @@ def _check_policy(
         "compliant": compliance.compliant,
         "packages_checked": compliance.packages_checked,
         "violations_count": len(compliance.violations),
-        "violations": [v.model_dump() for v in compliance.violations],
+        "violations": [v.model_dump(exclude_none=True) for v in compliance.violations],
         "demo_mode": vuln_report.status == "demo",
         "vulnerability_scan_status": compliance.vulnerability_scan_status,
     }

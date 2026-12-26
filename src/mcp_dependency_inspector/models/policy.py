@@ -20,6 +20,8 @@ class PolicyViolation(BaseModel):
     package_version: str
     details: str
     recommendation: str = ""
+    ecosystem: str = "unknown"
+    vulnerability_id: str | None = None
 
 
 class ComplianceReport(BaseModel):

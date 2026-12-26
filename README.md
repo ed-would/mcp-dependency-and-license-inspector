@@ -274,7 +274,6 @@ python -m pytest tests/ -v --tb=short
 
 - [Демо](DEMO.md) и [частые вопросы](docs/FAQ.md) помогут проверить подключение и разобраться с ошибками.
 - [Архитектура и API](plan/05-architecture-and-api.md), [план реализации](plan/06-implementation-plan.md) и [следующие шаги](plan/07-next-steps.md) собраны в [плане проекта](plan/). Текущие сигнатуры инструментов можно сверить с [кодом сервера](src/mcp_dependency_inspector/server.py).
-- Для выступления пригодятся [презентация](presentation/dependency-inspector-mcp-slidev.md), [сценарий докладчика](docs/speaker-notes.md) и [вопросы жюри](docs/jury-qa.md).
 
 ## <sup><img src="assets/readme/icons/file-badge.svg" width="24" height="24" align="middle" alt=""></sup> Лицензия
 

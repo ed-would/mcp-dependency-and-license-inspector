@@ -1,5 +1,6 @@
-"""Container entrypoint: serve (MCP on port 8000) or smoke (readiness check)."""
+"""Serve MCP, check readiness or run a policy check in CI."""
 
+import json
 import sys
 import threading
 import time
@@ -52,6 +53,34 @@ def run_smoke() -> None:
     sys.exit(1)
 
 
+def run_ci_check(args: list[str]) -> int:
+    """Print one MCP policy report. Exit 2 takes precedence over violations."""
+    if len(args) not in (1, 2) or any(not arg.strip() for arg in args):
+        print("Usage: ci-check PROJECT [POLICY]", file=sys.stderr)
+        return 2
+
+    try:
+        from .config import settings
+        from .server import check_policy_compliance
+
+        if settings.demo_mode:
+            print("ci-check requires DEMO_MODE=false", file=sys.stderr)
+            return 2
+        report = check_policy_compliance(*args)
+    except Exception as exc:
+        print(f"ci-check: {exc}", file=sys.stderr)
+        return 2
+
+    if not report["packages_checked"]:
+        print("ci-check: no dependencies found", file=sys.stderr)
+        return 2
+    print(json.dumps(report))
+    if report["vulnerability_scan_status"] != "ok":
+        print("ci-check: vulnerability check did not complete", file=sys.stderr)
+        return 2
+    return 0 if report["compliant"] else 1
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         cmd = "serve"
@@ -61,9 +90,11 @@ def main() -> None:
         run_serve()
     elif cmd == "smoke":
         run_smoke()
+    elif cmd == "ci-check":
+        sys.exit(run_ci_check(sys.argv[2:]))
     else:
         print(
-            f"Unknown command: {cmd!r}. Use 'serve' or 'smoke'.",
+            f"Unknown command: {cmd!r}. Use 'serve', 'smoke' or 'ci-check'.",
             file=sys.stderr,
         )
         sys.exit(2)

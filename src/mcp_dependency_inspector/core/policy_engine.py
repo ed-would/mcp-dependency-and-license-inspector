@@ -12,6 +12,13 @@ from ..models.policy import ComplianceReport, ComplianceScanStatus, PolicyConfig
 from ..models.vulnerability import Severity, VulnerabilityReport
 
 
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict:
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("Duplicate policy key")
+    return data
+
+
 def load_policy(policy_input: dict | str) -> PolicyConfig:
     """Load PolicyConfig from a dict or a YAML/JSON file path."""
     if isinstance(policy_input, dict):
@@ -22,12 +29,12 @@ def load_policy(policy_input: dict | str) -> PolicyConfig:
     try:
         raw = path.read_text(encoding="utf-8")
         if suffix == ".json":
-            data = json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=_unique_keys)
         elif suffix in (".yaml", ".yml"):
             data = YAML(typ="safe").load(raw)
         else:
             try:
-                data = json.loads(raw)
+                data = json.loads(raw, object_pairs_hook=_unique_keys)
             except json.JSONDecodeError:
                 data = YAML(typ="safe").load(raw)
         return PolicyConfig.model_validate(data)
@@ -56,13 +63,18 @@ def evaluate_compliance(
     violations: list[PolicyViolation] = []
     packages_checked = len(dep_graph.packages)
 
-    # Normalise denied/allowed lists for case-insensitive comparison
-    denied_upper = {lic.upper() for lic in policy.denied_licenses}
-    allowed_upper = {lic.upper() for lic in policy.allowed_licenses}
-
+    bound = policy.bound_rules()
+    license_lists = {
+        eco: ({lic.upper() for lic in rules.denied_licenses},
+              {lic.upper() for lic in rules.allowed_licenses})
+        for eco, rules in {"": policy, **bound}.items()
+    }
     for pkg_license in package_licenses:
         pkg = pkg_license.package
         lic = pkg_license.license
+        eco = pkg.ecosystem.value
+        rules = bound.get(eco, policy)
+        denied_upper, allowed_upper = license_lists.get(eco, license_lists[""])
 
         # Check denied licenses
         if lic.spdx_id and lic.spdx_id.upper() in denied_upper:
@@ -93,7 +105,7 @@ def evaluate_compliance(
             continue
 
         # Unknown license check
-        if policy.deny_unknown_license and lic.category == LicenseCategory.UNKNOWN:
+        if rules.deny_unknown_license and lic.category == LicenseCategory.UNKNOWN:
             violations.append(
                 PolicyViolation(
                     type="unknown_license",
@@ -124,53 +136,37 @@ def evaluate_compliance(
                     )
                 )
 
-    # Vulnerability checks
-    if vuln_report:
-        for vuln in vuln_report.vulnerabilities:
-            if policy.block_critical_cve and vuln.severity == Severity.CRITICAL:
-                violations.append(
-                    PolicyViolation(
-                        type="cve",
-                        ecosystem=vuln.ecosystem,
-                        vulnerability_id=vuln.id,
-                        package_name=vuln.package_name,
-                        package_version=vuln.package_version,
-                        details=f"Critical vulnerability {vuln.id}: {vuln.title or vuln.description}",
-                        recommendation=(
-                            f"Upgrade {vuln.package_name} to {vuln.fixed_version}"
-                            if vuln.fixed_version
-                            else f"Remove or replace {vuln.package_name}"
-                        ),
-                    )
-                )
-            elif policy.block_high_cve and vuln.severity == Severity.HIGH:
-                violations.append(
-                    PolicyViolation(
-                        type="cve",
-                        ecosystem=vuln.ecosystem,
-                        vulnerability_id=vuln.id,
-                        package_name=vuln.package_name,
-                        package_version=vuln.package_version,
-                        details=f"High severity vulnerability {vuln.id}: {vuln.title or vuln.description}",
-                        recommendation=(
-                            f"Upgrade {vuln.package_name} to {vuln.fixed_version}"
-                            if vuln.fixed_version
-                            else f"Remove or replace {vuln.package_name}"
-                        ),
-                    )
-                )
-
     vulnerability_scan_status: ComplianceScanStatus | None = (
         vuln_report.status if vuln_report else None
     )
-    # A blocking CVE rule needs severity data for every finding.
-    if (
-        vuln_report
-        and vuln_report.status != "unavailable"
-        and (policy.block_critical_cve or policy.block_high_cve)
-        and any(v.severity == Severity.UNKNOWN for v in vuln_report.vulnerabilities)
-    ):
-        vulnerability_scan_status = "incomplete"
+    if vuln_report:
+        for vuln in vuln_report.vulnerabilities:
+            rules = bound.get(vuln.ecosystem, policy)
+            if (vuln.severity == Severity.UNKNOWN
+                    and (rules.block_critical_cve or rules.block_high_cve)
+                    and vulnerability_scan_status != "unavailable"):
+                vulnerability_scan_status = "incomplete"
+            if vuln.severity == Severity.CRITICAL and rules.block_critical_cve:
+                label = "Critical"
+            elif vuln.severity == Severity.HIGH and rules.block_high_cve:
+                label = "High severity"
+            else:
+                continue
+            violations.append(
+                PolicyViolation(
+                    type="cve",
+                    ecosystem=vuln.ecosystem,
+                    vulnerability_id=vuln.id,
+                    package_name=vuln.package_name,
+                    package_version=vuln.package_version,
+                    details=f"{label} vulnerability {vuln.id}: {vuln.title or vuln.description}",
+                    recommendation=(
+                        f"Upgrade {vuln.package_name} to {vuln.fixed_version}"
+                        if vuln.fixed_version
+                        else f"Remove or replace {vuln.package_name}"
+                    ),
+                )
+            )
 
     return ComplianceReport(
         compliant=len(violations) == 0

@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections.abc import Mapping
 
 from ..models.license_model import LicenseCategory, LicenseInfo, PackageLicense
 from ..models.package import Package
@@ -105,18 +106,20 @@ def get_license_info(license_str: str) -> LicenseInfo:
 
 def scan_licenses(
     packages: list[Package],
-    package_metadata: dict[str, str] | None = None,
+    package_metadata: Mapping[str, str | dict[str, str]] | None = None,
 ) -> list[PackageLicense]:
     """Return PackageLicense for each package.
 
-    package_metadata maps package name to a license string.
+    Manifest metadata groups licenses by package name and ecosystem. Callers
+    checking an explicit list can also supply a flat name-to-license mapping.
     Packages missing from metadata get LicenseCategory.UNKNOWN.
     """
     metadata = package_metadata or {}
     result: list[PackageLicense] = []
 
     for pkg in packages:
-        license_str = metadata.get(pkg.name, "")
+        source = metadata.get(pkg.name, "")
+        license_str = source.get(pkg.ecosystem.value, "") if isinstance(source, dict) else source
         if license_str:
             license_info = get_license_info(license_str)
         else:

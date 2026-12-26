@@ -36,12 +36,12 @@ _MANIFEST_PARSERS: dict[
 def scan_project(
     project_path: str,
     exclude_dirs: list[str] | None = None,
-) -> tuple[DependencyGraph, dict[str, str]]:
+) -> tuple[DependencyGraph, dict[str, dict[str, str]]]:
     """Walk project_path, discover manifest files, and parse them.
 
     Returns:
         (DependencyGraph, license_metadata) where license_metadata is a combined
-        {package_name: license_str} dict from all manifests that provide it.
+        {package_name: {ecosystem: license_str}} dict from all manifests that provide it.
 
     Skips excluded directories (default: settings.exclude_dirs).
     Deduplicates packages by (name, version, ecosystem).
@@ -54,7 +54,7 @@ def scan_project(
     )
 
     all_packages: dict[tuple[str, str, str], Package] = {}
-    all_license_metadata: dict[str, str] = {}
+    license_sources: dict[str, dict[str, str]] = {}
 
     if not os.path.isdir(project_path):
         logger.warning("Project path does not exist or is not a directory: %s", project_path)
@@ -69,7 +69,7 @@ def scan_project(
                 continue
 
             file_path = os.path.join(dirpath, filename)
-            parser, _ecosystem, has_license_map = _MANIFEST_PARSERS[filename]
+            parser, ecosystem, has_license_map = _MANIFEST_PARSERS[filename]
 
             relative_path = os.path.relpath(file_path, project_path)
             logger.debug("Parsing manifest: %r", relative_path)
@@ -107,7 +107,8 @@ def scan_project(
                     else:
                         pkgs = result
                         lic_map = {}
-                    all_license_metadata.update(lic_map)
+                    for name, license_name in lic_map.items():
+                        license_sources.setdefault(name, {})[ecosystem.value] = license_name
                 else:
                     raw = parser(str(resolved_path))
                     pkgs = raw if isinstance(raw, list) else []
@@ -123,7 +124,7 @@ def scan_project(
 
     package_list = list(all_packages.values())
     graph = _build_graph(package_list)
-    return graph, all_license_metadata
+    return graph, license_sources
 
 
 def _build_graph(packages: list[Package]) -> DependencyGraph:

@@ -331,3 +331,53 @@ def test_evaluate_compliance_multiple_license_not_in_allowed_list():
     report = evaluate_compliance(graph, pkg_licenses, _empty_vuln_report(1), policy)
     assert report.compliant is False
     assert any(v.type == "license" for v in report.violations)
+
+
+@pytest.mark.parametrize("binding,profiles", [
+    ({"npm": "typo"}, {"web": {"deny_unknown_license": True}}),
+    ({"unknown": "web"}, {"web": {"deny_unknown_license": True}}),
+    ({"npm": "web"}, {"web": {}}),
+    ({"npm": "web"}, {"web": {"deny_unkown_license": True}}),
+    ({}, {"web": {"deny_unknown_license": True}}),
+])
+def test_policy_rejects_ambiguous_profiles(binding, profiles):
+    with pytest.raises(ValueError):
+        load_policy({"ecosystem_binding": binding, "profiles": profiles})
+
+
+@pytest.mark.parametrize("suffix", ["yaml", "json"])
+def test_policy_rejects_repeated_binding(tmp_path, suffix):
+    path = tmp_path / f"rules.{suffix}"
+    path.write_text('{"profiles":{"web":{"block_high_cve":true}},'
+                    '"ecosystem_binding":{"npm":"typo","npm":"web"}}')
+    with pytest.raises(ValueError):
+        load_policy(str(path))
+
+
+def test_bound_rules_inherit_root_and_isolate_cve_decisions():
+    policy = load_policy({
+        "denied_licenses": ["GPL-3.0"],
+        "block_critical_cve": False,
+        "profiles": {"web": {"block_high_cve": True}},
+        "ecosystem_binding": {"npm": "web"},
+    })
+    packages = [_make_package("shared", ecosystem=e) for e in (Ecosystem.NPM, Ecosystem.PYPI)]
+    licenses = [_make_package_license(p, "GPL-3.0") for p in packages]
+    scan = _empty_vuln_report(2)
+    scan.vulnerabilities = [
+        Vulnerability(id="OSV-1", package_name=p.name, package_version=p.version,
+                      ecosystem=p.ecosystem.value, severity=Severity.HIGH) for p in packages
+    ]
+
+    def evaluate():
+        return evaluate_compliance(_make_graph(packages), licenses, scan, policy)
+
+    assert [(v.ecosystem, v.type) for v in evaluate().violations] == [
+        ("npm", "license"), ("pypi", "license"), ("npm", "cve")
+    ]
+    scan.vulnerabilities[1].severity = Severity.UNKNOWN
+    assert evaluate().vulnerability_scan_status == "ok"
+    scan.vulnerabilities[0].severity = Severity.UNKNOWN
+    assert evaluate().vulnerability_scan_status == "incomplete"
+    scan.status = "unavailable"
+    assert evaluate().vulnerability_scan_status == "unavailable"

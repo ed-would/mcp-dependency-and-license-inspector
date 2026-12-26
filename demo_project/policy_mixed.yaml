@@ -1,0 +1,6 @@
+deny_unknown_license: true
+profiles:
+  frontend:
+    deny_unknown_license: false
+ecosystem_binding:
+  npm: frontend

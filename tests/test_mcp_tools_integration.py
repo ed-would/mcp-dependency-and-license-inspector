@@ -540,3 +540,21 @@ def test_violation_identity_survives_same_name_and_version(tmp_path, monkeypatch
         ("npm", "cve", "OSV-1"),
     }
     assert json.loads(server.resource_report_latest())["violations"] == report["violations"]
+
+
+def test_policy_profile_mixed_manifests_and_license_collision(tmp_path, monkeypatch):
+    (tmp_path / "package.json").write_text(
+        '{"name":"shared","license":"MIT","dependencies":{"shared":"1.0"}}'
+    )
+    (tmp_path / "requirements.txt").write_text("shared==1.0\n")
+    policy = Path(__file__).resolve().parents[1] / "demo_project/policy_mixed.yaml"
+    monkeypatch.setattr(server.settings, "demo_mode", False)
+    monkeypatch.setattr(vulnerability_scanner, "_query_osv_batch", lambda packages: [{}, {}])
+    result = check_policy_compliance(str(tmp_path), policy_path=str(policy))
+    assert result["packages_checked"] == 2
+    assert [(v["ecosystem"], v["type"]) for v in result["violations"]] == [
+        ("pypi", "unknown_license")
+    ]
+    assert result["compliant"] is False
+    denied = check_policy_compliance(str(tmp_path), policy={"denied_licenses": ["MIT"]})
+    assert [(v["ecosystem"], v["type"]) for v in denied["violations"]] == [("npm", "license")]
